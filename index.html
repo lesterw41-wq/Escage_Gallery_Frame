@@ -4,13 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Escage Frame - 纯白极简画框与无缝切片</title>
+  <title>Escage Frame - 极简纯白画框与满幅无缝切片</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;700&display=swap');
     body {
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background-color: #0f1115;
       color: #e4e4e7;
     }
@@ -41,15 +41,15 @@
           <span class="w-2.5 h-2.5 bg-white inline-block"></span>
           Escage Frame
         </h1>
-        <p class="text-xs text-zinc-400 mt-1">纯白极简画框与无缝切片</p>
+        <p class="text-xs text-zinc-400 mt-1">极简白框主图 & 无边框无缝双拼</p>
       </div>
-      <span class="text-[10px] font-mono bg-zinc-800 text-zinc-300 px-2 py-1 rounded border border-zinc-700">1080×1350</span>
+      <span class="text-[10px] font-mono bg-zinc-800 text-zinc-300 px-2 py-1 rounded border border-zinc-700">3×1080×1350</span>
     </div>
 
     <div class="p-5 space-y-5 overflow-y-auto flex-1">
       <!-- 1. 上传主照片 -->
       <div>
-        <span class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">1. 上传摄影作品 (支持自动读 EXIF)</span>
+        <span class="block text-xs font-semibold uppercase tracking-wider text-zinc-400 mb-2">1. 上传摄影作品</span>
         <div id="dropZone" class="relative border-2 border-dashed border-zinc-700 hover:border-white transition-colors rounded-lg p-5 text-center bg-zinc-950/50 overflow-hidden">
           <input type="file" id="photoInput" accept="image/*"
             class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20"
@@ -59,37 +59,632 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
             </svg>
             <p class="text-xs text-zinc-300 font-medium">点击或拖拽原图到此处</p>
-            <p class="text-[11px] text-zinc-500 mt-1">纯白底框 1080×1350 · 左上角 (20, 20) 对齐</p>
+            <p class="text-[11px] text-zinc-500 mt-1">首图白框 1040×1065 · 二三图无边满幅双拼</p>
           </div>
         </div>
-        <div id="exifStatus" class="mt-2 text-[11px] text-zinc-400 hidden flex items-center gap-1.5"></div>
       </div>
 
-      <!-- 2. 器材与参数铭牌 -->
+      <!-- 2. 左下角展签文案 -->
       <div class="space-y-3 pt-2 border-t border-zinc-800/80">
-        <div class="flex items-center justify-between">
-          <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400">2. 器材与参数徽章</label>
-          <span class="text-[10px] text-zinc-500">黑底白字 · 间距 6px</span>
-        </div>
-
-        <!-- 相机型号 -->
-        <div>
-          <label class="block text-[11px] text-zinc-400 mb-1">相机型号 (自适应黑底长条)</label>
-          <input type="text" id="cameraInput" value="SONY A6400" placeholder="例如: SONY A6400"
-            class="w-full bg-zinc-950 border border-zinc-700 focus:border-white rounded px-3 py-1.5 text-xs text-white font-semibold tracking-wide outline-none" />
-          <div class="flex flex-wrap gap-1.5 mt-1.5">
-            <button type="button" onclick="setCamera('SONY A6400')" class="text-[10px] bg-zinc-800 hover:bg-zinc-700 text-zinc-300 px-2 py-0.5 rounded transition">SONY A6400</button>
-            <button type="button" onclick="setCamera('DJI AIR 3S')" class="text-[10px] bg-zinc-800 hover:bg-zinc-700 text-zinc-300 px-2 py-0.5 rounded transition">DJI AIR 3S</button>
-            <button type="button" onclick="setCamera('OSMO POCKET 3')" class="text-[10px] bg-zinc-800 hover:bg-zinc-700 text-zinc-300 px-2 py-0.5 rounded transition">POCKET 3</button>
-            <button type="button" onclick="setCamera('PHOENIX 205')" class="text-[10px] bg-zinc-800 hover:bg-zinc-700 text-zinc-300 px-2 py-0.5 rounded transition">凤凰 205</button>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400">2. 首图左下角展签</label>
+        <div class="grid grid-cols-3 gap-2">
+          <div class="col-span-2">
+            <span class="text-[10px] text-zinc-500 block mb-1">作品 / 系列名称</span>
+            <input type="text" id="titleInput" value="地表之下" placeholder="输入标题..."
+              class="w-full bg-zinc-950 border border-zinc-700 focus:border-white rounded px-3 py-1.5 text-xs text-white font-medium outline-none" />
+          </div>
+          <div>
+            <span class="text-[10px] text-zinc-500 block mb-1">创作者署名</span>
+            <input type="text" id="authorInput" value="ESCAGE" placeholder="ESCAGE"
+              class="w-full bg-zinc-950 border border-zinc-700 focus:border-white rounded px-2.5 py-1.5 text-xs text-white font-semibold tracking-wider outline-none" />
           </div>
         </div>
+        <div class="text-[11px] text-zinc-500 font-mono bg-zinc-950/70 px-2.5 py-1.5 rounded border border-zinc-800/80">
+          预览排版：<span id="labelPreviewText" class="text-zinc-200">地表之下 | ESCAGE</span>
+        </div>
+      </div>
 
-        <!-- 四项核心参数：焦段 -> 光圈 -> 快门 -> ISO -->
-        <div>
-          <label class="block text-[11px] text-zinc-400 mb-1.5">核心参数徽章 (按视觉优先级排序，间距 6px)</label>
-          <div class="grid grid-cols-2 gap-2">
-            <div>
-              <span class="text-[10px] text-zinc-500 block mb-0.5">① 焦段 (视角)</span>
-              <input type="text" id="focalInput" value="24mm" placeholder="35mm"
-                class="w-full bg-zinc-950 border border-zinc-700 focus:border-white
+      <!-- 3. 右下角 5 色色彩卡片 -->
+      <div class="space-y-2.5 pt-2 border-t border-zinc-800/80">
+        <div class="flex items-center justify-between">
+          <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400">3. 右下角 5 色色卡</label>
+          <button type="button" id="reExtractBtn" class="text-[10px] text-zinc-400 hover:text-white underline cursor-pointer">自动重新提取</button>
+        </div>
+        <p class="text-[11px] text-zinc-500">上传照片后自动提取主色调，点击任意色块可手动微调：</p>
+        <div class="grid grid-cols-5 gap-2 pt-0.5" id="paletteControls">
+          <label class="block cursor-pointer group">
+            <input type="color" id="swatch0" value="#246c38" class="sr-only" />
+            <div id="swatchBox0" class="h-8 w-full rounded border border-zinc-600 group-hover:border-white transition" style="background-color: #246c38;"></div>
+          </label>
+          <label class="block cursor-pointer group">
+            <input type="color" id="swatch1" value="#d678a7" class="sr-only" />
+            <div id="swatchBox1" class="h-8 w-full rounded border border-zinc-600 group-hover:border-white transition" style="background-color: #d678a7;"></div>
+          </label>
+          <label class="block cursor-pointer group">
+            <input type="color" id="swatch2" value="#dedede" class="sr-only" />
+            <div id="swatchBox2" class="h-8 w-full rounded border border-zinc-600 group-hover:border-white transition" style="background-color: #dedede;"></div>
+          </label>
+          <label class="block cursor-pointer group">
+            <input type="color" id="swatch3" value="#f0cc84" class="sr-only" />
+            <div id="swatchBox3" class="h-8 w-full rounded border border-zinc-600 group-hover:border-white transition" style="background-color: #f0cc84;"></div>
+          </label>
+          <label class="block cursor-pointer group">
+            <input type="color" id="swatch4" value="#7b8378" class="sr-only" />
+            <div id="swatchBox4" class="h-8 w-full rounded border border-zinc-600 group-hover:border-white transition" style="background-color: #7b8378;"></div>
+          </label>
+        </div>
+      </div>
+
+      <!-- 4. 取景重心微调 -->
+      <div class="space-y-2.5 pt-2 border-t border-zinc-800/80">
+        <div class="flex items-center justify-between">
+          <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400">4. 取景重心微调</label>
+          <button type="button" id="resetCropBtn" class="text-[10px] text-zinc-400 hover:text-white underline cursor-pointer">归零居中</button>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
+              <span>水平偏移</span>
+              <span id="panXVal">0%</span>
+            </div>
+            <input type="range" id="panXInput" min="-50" max="50" value="0" class="w-full accent-white" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
+              <span>垂直偏移</span>
+              <span id="panYVal">0%</span>
+            </div>
+            <input type="range" id="panYInput" min="-50" max="50" value="0" class="w-full accent-white" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部导出按钮区 -->
+    <div class="p-4 bg-zinc-950 border-t border-zinc-800 space-y-2">
+      <button type="button" id="exportZipBtn" class="w-full bg-white hover:bg-zinc-200 text-black font-bold text-xs py-3 px-4 rounded-lg transition flex items-center justify-center gap-2 shadow-lg cursor-pointer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+        </svg>
+        一键打包导出 (三连成片 1080×1350 ZIP)
+      </button>
+      <button type="button" id="exportSingleBtn" class="w-full bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-medium text-xs py-2 px-4 rounded-lg transition cursor-pointer">
+        仅下载第1张纯白主图 (1080×1350 .JPG)
+      </button>
+    </div>
+  </aside>
+
+  <!-- 右侧实时预览区 -->
+  <main class="flex-1 flex flex-col canvas-bg-grid min-h-screen">
+    <!-- 顶部视图切换栏 -->
+    <header class="h-14 bg-zinc-900/90 backdrop-blur border-b border-zinc-800 px-5 flex items-center justify-between">
+      <div class="flex items-center gap-2 bg-zinc-950 p-1 rounded-lg border border-zinc-800">
+        <button type="button" data-mode="slices" class="mode-btn active bg-white text-black text-xs font-semibold px-3 py-1.5 rounded-md transition">
+          三连图组合预览
+        </button>
+        <button type="button" data-mode="single" class="mode-btn text-zinc-400 hover:text-white text-xs font-medium px-3 py-1.5 rounded-md transition">
+          第1张白框主图 (1080×1350)
+        </button>
+        <button type="button" data-mode="panorama" class="mode-btn text-zinc-400 hover:text-white text-xs font-medium px-3 py-1.5 rounded-md transition">
+          二三张无边无缝全览 (2160×1350)
+        </button>
+      </div>
+      <div class="text-xs text-zinc-400 font-mono hidden sm:block" id="resolutionInfo">
+        01 白框主图 (1080×1350) + 02/03 无边无缝拼接 (2×1080×1350)
+      </div>
+    </header>
+
+    <!-- 画布居中展示区 -->
+    <div class="flex-1 flex items-center justify-center p-6 lg:p-10 overflow-auto">
+      <!-- 单张 / 全览共用画布 -->
+      <div id="singlePreviewWrap" class="hidden relative shadow-2xl transition-all duration-200">
+        <canvas id="previewCanvas" class="max-h-[80vh] max-w-[92vw] w-auto shadow-2xl block"></canvas>
+      </div>
+
+      <!-- 三连图并排预览 -->
+      <div id="slicesPreviewWrap" class="flex flex-col md:flex-row items-center justify-center gap-4">
+        <div class="text-center">
+          <canvas id="slice1Canvas" class="max-h-[72vh] w-auto shadow-2xl block"></canvas>
+          <span class="text-[11px] font-mono text-zinc-400 mt-2 inline-block">01_白框主图 (1040×1065 @ 20,20).jpg</span>
+        </div>
+        <div class="text-center">
+          <canvas id="slice2Canvas" class="max-h-[72vh] w-auto shadow-2xl block"></canvas>
+          <span class="text-[11px] font-mono text-zinc-400 mt-2 inline-block">02_无边无缝左半 (1080×1350).jpg</span>
+        </div>
+        <div class="text-center">
+          <canvas id="slice3Canvas" class="max-h-[72vh] w-auto shadow-2xl block"></canvas>
+          <span class="text-[11px] font-mono text-zinc-400 mt-2 inline-block">03_无边无缝右半 (1080×1350).jpg</span>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // ==========================================
+    // 1. 应用状态与默认演示图
+    // ==========================================
+    const state = {
+      photoImg: null,
+      demoImg: null,
+      viewMode: 'slices', // 'slices' | 'single' | 'panorama'
+      title: '地表之下',
+      author: 'ESCAGE',
+      palette: ['#246c38', '#d678a7', '#dedede', '#f0cc84', '#7b8378'],
+      panX: 0,
+      panY: 0
+    };
+
+    function createDemoPhoto() {
+      const c = document.createElement('canvas');
+      c.width = 1600;
+      c.height = 1200;
+      const ctx = c.getContext('2d');
+
+      // 模拟带有地铁建筑几何线条与色彩的极简构图
+      ctx.fillStyle = '#e5e7eb';
+      ctx.fillRect(0, 0, 1600, 1200);
+
+      // 顶部深绿格栅天花板
+      ctx.fillStyle = '#246c38';
+      ctx.beginPath();
+      ctx.moveTo(650, 0);
+      ctx.lineTo(1600, 0);
+      ctx.lineTo(1600, 290);
+      ctx.lineTo(420, 210);
+      ctx.closePath();
+      ctx.fill();
+
+      // 左侧粉紫弧形墙面导视带
+      ctx.fillStyle = '#d678a7';
+      ctx.beginPath();
+      ctx.moveTo(0, 140);
+      ctx.quadraticCurveTo(140, 175, 190, 210);
+      ctx.lineTo(190, 290);
+      ctx.quadraticCurveTo(140, 255, 0, 225);
+      ctx.closePath();
+      ctx.fill();
+
+      // 地面水磨石透视
+      const floorGrad = ctx.createLinearGradient(0, 580, 0, 1200);
+      floorGrad.addColorStop(0, '#d4d4d8');
+      floorGrad.addColorStop(1, '#a1a1aa');
+      ctx.fillStyle = floorGrad;
+      ctx.fillRect(0, 620, 1600, 580);
+
+      // 弧形暖黄盲道引导线
+      ctx.strokeStyle = '#f0cc84';
+      ctx.lineWidth = 75;
+      ctx.beginPath();
+      ctx.moveTo(280, 635);
+      ctx.bezierCurveTo(950, 660, 1250, 880, 1180, 1220);
+      ctx.stroke();
+
+      return c;
+    }
+
+    // ==========================================
+    // 2. 智能 5 色主色调自动提取算法
+    // ==========================================
+    function rgbToHex(r, g, b) {
+      return '#' + [r, g, b].map(x => Math.round(x).toString(16).padStart(2, '0')).join('');
+    }
+
+    function colorDistance(c1, c2) {
+      return Math.sqrt(
+        Math.pow(c1[0] - c2[0], 2) +
+        Math.pow(c1[1] - c2[1], 2) +
+        Math.pow(c1[2] - c2[2], 2)
+      );
+    }
+
+    function extractDominantPalette(img, count = 5) {
+      const sampleC = document.createElement('canvas');
+      const size = 80;
+      sampleC.width = size;
+      sampleC.height = size;
+      const ctx = sampleC.getContext('2d');
+      ctx.drawImage(img, 0, 0, size, size);
+
+      const data = ctx.getImageData(0, 0, size, size).data;
+      const buckets = {};
+
+      for (let i = 0; i < data.length; i += 4) {
+        const r = data[i], g = data[i + 1], b = data[i + 2];
+        // 量化到 24 步长桶中统计高频色
+        const qr = Math.round(r / 24) * 24;
+        const qg = Math.round(g / 24) * 24;
+        const qb = Math.round(b / 24) * 24;
+        const key = `${qr},${qg},${qb}`;
+
+        // 略微提升高饱和度点缀色的权重，让色卡更有层次
+        const max = Math.max(r, g, b), min = Math.min(r, g, b);
+        const sat = max === 0 ? 0 : (max - min) / max;
+        const weight = 1 + sat * 2.2;
+
+        if (!buckets[key]) {
+          buckets[key] = { r: 0, g: 0, b: 0, weight: 0 };
+        }
+        buckets[key].r += r * weight;
+        buckets[key].g += g * weight;
+        buckets[key].b += b * weight;
+        buckets[key].weight += weight;
+      }
+
+      const sorted = Object.values(buckets)
+        .map(item => ({
+          rgb: [item.r / item.weight, item.g / item.weight, item.b / item.weight],
+          weight: item.weight
+        }))
+        .sort((a, b) => b.weight - a.weight);
+
+      const picked = [];
+      for (const candidate of sorted) {
+        if (picked.every(existing => colorDistance(existing, candidate.rgb) > 48)) {
+          picked.push(candidate.rgb);
+        }
+        if (picked.length >= count) break;
+      }
+
+      while (picked.length < count && sorted[picked.length]) {
+        picked.push(sorted[picked.length].rgb);
+      }
+
+      return picked.map(rgb => rgbToHex(rgb[0], rgb[1], rgb[2]));
+    }
+
+    function syncPaletteUI() {
+      state.palette.forEach((hex, idx) => {
+        const input = document.getElementById(`swatch${idx}`);
+        const box = document.getElementById(`swatchBox${idx}`);
+        if (input) input.value = hex;
+        if (box) box.style.backgroundColor = hex;
+      });
+    }
+
+    // ==========================================
+    // 3. 铺满裁剪绘制工具 (Cover 居中/偏移裁剪)
+    // ==========================================
+    function drawCoverImage(ctx, img, destX, destY, destW, destH) {
+      const imgRatio = img.width / img.height;
+      const boxRatio = destW / destH;
+
+      let sx = 0, sy = 0, sw = img.width, sh = img.height;
+
+      if (imgRatio > boxRatio) {
+        sw = img.height * boxRatio;
+        const maxOffset = img.width - sw;
+        sx = (maxOffset / 2) + (state.panX / 100) * maxOffset;
+        sx = Math.max(0, Math.min(maxOffset, sx));
+      } else {
+        sh = img.width / boxRatio;
+        const maxOffset = img.height - sh;
+        sy = (maxOffset / 2) + (state.panY / 100) * maxOffset;
+        sy = Math.max(0, Math.min(maxOffset, sy));
+      }
+
+      ctx.drawImage(img, sx, sy, sw, sh, destX, destY, destW, destH);
+    }
+
+    // ==========================================
+    // 4. 第1张主海报渲染引擎 (1080 × 1350 px)
+    //    - 纯白底色，上/左/右各 20px 白边
+    //    - 照片区域 1040 × 1065 px @ (20, 20)
+    //    - 左下角展签：标题 | 署名
+    //    - 右下角色卡：5 色无缝拼接横条
+    // ==========================================
+    function renderFirstWhiteFrame() {
+      const img = state.photoImg || state.demoImg;
+      const canvasW = 1080;
+      const canvasH = 1350;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = canvasW;
+      canvas.height = canvasH;
+      const ctx = canvas.getContext('2d');
+
+      // 1. 纯白画框背景
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvasW, canvasH);
+
+      // 2. 插入照片：1040 × 1065 px，取左上角 (20, 20) 对齐
+      const photoX = 20;
+      const photoY = 20;
+      const photoW = 1040;
+      const photoH = 1065;
+      drawCoverImage(ctx, img, photoX, photoY, photoW, photoH);
+
+      // 3. 左下角展签文案（例如：地表之下 | ESCAGE）
+      const titleStr = state.title.trim();
+      const authorStr = state.author.trim();
+      let labelText = '';
+      if (titleStr && authorStr) {
+        labelText = `${titleStr} | ${authorStr}`;
+      } else {
+        labelText = titleStr || authorStr;
+      }
+
+      if (labelText) {
+        ctx.fillStyle = '#18181b';
+        ctx.font = '600 22px "Inter", "Noto Sans SC", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.letterSpacing = '1.5px';
+        // 位于照片底部 (1085px) 下方留白区视觉偏上位置，左对齐 20px（或略作视觉内收对齐）
+        ctx.fillText(labelText, 24, 1175);
+        ctx.letterSpacing = '0px';
+      }
+
+      // 4. 右下角 5 色无缝拼接色块条（与照片右边缘 x = 1060px 对齐）
+      const swatchW = 32;
+      const swatchH = 22;
+      const totalPaletteW = swatchW * state.palette.length; // 160px
+      const paletteStartX = (photoX + photoW) - totalPaletteW; // 1060 - 160 = 900px
+      const paletteY = canvasH - 24 - swatchH; // 底部留出约 24px 呼吸边距
+
+      state.palette.forEach((colorHex, idx) => {
+        ctx.fillStyle = colorHex;
+        ctx.fillRect(paletteStartX + idx * swatchW, paletteY, swatchW, swatchH);
+      });
+
+      return canvas;
+    }
+
+    // ==========================================
+    // 5. 第二、三张无缝拼接图渲染引擎 (2160 × 1350 px -> 切分为 2 × 1080 × 1350 px)
+    //    - 彻底去掉白色边框，全出血无边框铺满整张 2160 × 1350 px 画布
+    //    - 以正中心 (1080, 675) 为锚点等比放大铺满
+    // ==========================================
+    function renderBorderlessSeamlessPair(showGuideLine = false) {
+      const img = state.photoImg || state.demoImg;
+      const canvasW = 2160;
+      const canvasH = 1350;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = canvasW;
+      canvas.height = canvasH;
+      const ctx = canvas.getContext('2d');
+
+      // 无任何白边，以正中心为锚点 100% 满幅铺满 2160 × 1350 px
+      drawCoverImage(ctx, img, 0, 0, canvasW, canvasH);
+
+      // 全览模式下的中线裁切参考线
+      if (showGuideLine) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.85)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([14, 10]);
+        ctx.beginPath();
+        ctx.moveTo(canvasW / 2, 0);
+        ctx.lineTo(canvasW / 2, canvasH);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      return canvas;
+    }
+
+    // ==========================================
+    // 6. 界面刷新与交互绑定
+    // ==========================================
+    function updateLabelPreview() {
+      const t = state.title.trim();
+      const a = state.author.trim();
+      const text = (t && a) ? `${t} | ${a}` : (t || a || '（留空）');
+      document.getElementById('labelPreviewText').textContent = text;
+    }
+
+    function updatePreview() {
+      updateLabelPreview();
+      const previewCanvas = document.getElementById('previewCanvas');
+      const resInfo = document.getElementById('resolutionInfo');
+      const singleWrap = document.getElementById('singlePreviewWrap');
+      const slicesWrap = document.getElementById('slicesPreviewWrap');
+
+      if (state.viewMode === 'slices') {
+        singleWrap.classList.add('hidden');
+        slicesWrap.classList.remove('hidden');
+
+        // 第1张：纯白极简主海报 (1080 × 1350)
+        const firstC = renderFirstWhiteFrame();
+        const s1 = document.getElementById('slice1Canvas');
+        s1.width = 1080;
+        s1.height = 1350;
+        s1.getContext('2d').drawImage(firstC, 0, 0);
+
+        // 第2、3张：无白边全出血无缝双连图切片 (2 × 1080 × 1350)
+        const pairC = renderBorderlessSeamlessPair(false);
+        const s2 = document.getElementById('slice2Canvas');
+        const s3 = document.getElementById('slice3Canvas');
+        s2.width = 1080;
+        s2.height = 1350;
+        s3.width = 1080;
+        s3.height = 1350;
+
+        s2.getContext('2d').drawImage(pairC, 0, 0, 1080, 1350, 0, 0, 1080, 1350);
+        s3.getContext('2d').drawImage(pairC, 1080, 0, 1080, 1350, 0, 0, 1080, 1350);
+
+        resInfo.textContent = `01 白框主图 (1080×1350) + 02/03 无边无缝拼接 (2×1080×1350)`;
+      } else if (state.viewMode === 'single') {
+        singleWrap.classList.remove('hidden');
+        slicesWrap.classList.add('hidden');
+        const rendered = renderFirstWhiteFrame();
+        previewCanvas.width = rendered.width;
+        previewCanvas.height = rendered.height;
+        previewCanvas.getContext('2d').drawImage(rendered, 0, 0);
+        resInfo.textContent = `第1张白框主图: 1080 × 1350 px · 照片 1040 × 1065 px @ (20, 20)`;
+      } else if (state.viewMode === 'panorama') {
+        singleWrap.classList.remove('hidden');
+        slicesWrap.classList.add('hidden');
+        const rendered = renderBorderlessSeamlessPair(true);
+        previewCanvas.width = rendered.width;
+        previewCanvas.height = rendered.height;
+        previewCanvas.getContext('2d').drawImage(rendered, 0, 0);
+        resInfo.textContent = `二三张无边无缝全览: 2160 × 1350 px (红线处中心对半切分)`;
+      }
+    }
+
+    function handlePhotoFile(file) {
+      if (!file) return;
+      const imgUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        state.photoImg = img;
+        // 自动从上传照片提取 5 色色卡
+        state.palette = extractDominantPalette(img, 5);
+        syncPaletteUI();
+        updatePreview();
+      };
+      img.src = imgUrl;
+    }
+
+    const dropZone = document.getElementById('dropZone');
+    const photoInput = document.getElementById('photoInput');
+
+    photoInput.addEventListener('dragenter', () => {
+      dropZone.classList.add('border-white', 'bg-zinc-900');
+    });
+    photoInput.addEventListener('dragleave', () => {
+      dropZone.classList.remove('border-white', 'bg-zinc-900');
+    });
+    photoInput.addEventListener('drop', () => {
+      dropZone.classList.remove('border-white', 'bg-zinc-900');
+    });
+    photoInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        handlePhotoFile(e.target.files[0]);
+        e.target.value = '';
+      }
+    });
+
+    document.getElementById('titleInput').addEventListener('input', (e) => {
+      state.title = e.target.value;
+      updatePreview();
+    });
+    document.getElementById('authorInput').addEventListener('input', (e) => {
+      state.author = e.target.value;
+      updatePreview();
+    });
+
+    // 色卡手动调色与重新提取
+    for (let i = 0; i < 5; i++) {
+      document.getElementById(`swatch${i}`).addEventListener('input', (e) => {
+        state.palette[i] = e.target.value;
+        document.getElementById(`swatchBox${i}`).style.backgroundColor = e.target.value;
+        updatePreview();
+      });
+    }
+
+    document.getElementById('reExtractBtn').addEventListener('click', () => {
+      const targetImg = state.photoImg || state.demoImg;
+      if (targetImg) {
+        state.palette = extractDominantPalette(targetImg, 5);
+        syncPaletteUI();
+        updatePreview();
+      }
+    });
+
+    // 取景偏移控制
+    document.getElementById('panXInput').addEventListener('input', (e) => {
+      state.panX = Number(e.target.value);
+      document.getElementById('panXVal').textContent = `${state.panX}%`;
+      updatePreview();
+    });
+    document.getElementById('panYInput').addEventListener('input', (e) => {
+      state.panY = Number(e.target.value);
+      document.getElementById('panYVal').textContent = `${state.panY}%`;
+      updatePreview();
+    });
+    document.getElementById('resetCropBtn').addEventListener('click', () => {
+      state.panX = 0;
+      state.panY = 0;
+      document.getElementById('panXInput').value = 0;
+      document.getElementById('panYInput').value = 0;
+      document.getElementById('panXVal').textContent = '0%';
+      document.getElementById('panYVal').textContent = '0%';
+      updatePreview();
+    });
+
+    // 视图模式切换
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-btn').forEach(b => {
+          b.classList.remove('active', 'bg-white', 'text-black', 'font-semibold');
+          b.classList.add('text-zinc-400');
+        });
+        btn.classList.add('active', 'bg-white', 'text-black', 'font-semibold');
+        btn.classList.remove('text-zinc-400');
+        state.viewMode = btn.dataset.mode;
+        updatePreview();
+      });
+    });
+
+    // ==========================================
+    // 7. 高清打包导出 (ZIP & 单图)
+    // ==========================================
+    function canvasToBlob(canvas) {
+      return new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.96));
+    }
+
+    document.getElementById('exportSingleBtn').addEventListener('click', async () => {
+      const singleCanvas = renderFirstWhiteFrame();
+      const blob = await canvasToBlob(singleCanvas);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Escage_01_MainFrame_1080x1350_${Date.now()}.jpg`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('exportZipBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('exportZipBtn');
+      const origText = btn.innerHTML;
+      btn.textContent = '正在生成三连成片 (1080×1350) 并打包...';
+      btn.disabled = true;
+
+      try {
+        const zip = new JSZip();
+
+        // 01: 第1张纯白极简主海报 (1080 × 1350)
+        const firstCanvas = renderFirstWhiteFrame();
+        zip.file('01_白框主图_1080x1350.jpg', await canvasToBlob(firstCanvas));
+
+        // 02 & 03: 无白边全出血无缝双连图切片 (2 × 1080 × 1350)
+        const pairCanvas = renderBorderlessSeamlessPair(false);
+        const halfW = 1080;
+        const h = 1350;
+
+        const leftC = document.createElement('canvas');
+        leftC.width = halfW;
+        leftC.height = h;
+        leftC.getContext('2d').drawImage(pairCanvas, 0, 0, halfW, h, 0, 0, halfW, h);
+
+        const rightC = document.createElement('canvas');
+        rightC.width = halfW;
+        rightC.height = h;
+        rightC.getContext('2d').drawImage(pairCanvas, halfW, 0, halfW, h, 0, 0, halfW, h);
+
+        zip.file('02_无边无缝左半_1080x1350.jpg', await canvasToBlob(leftC));
+        zip.file('03_无边无缝右半_1080x1350.jpg', await canvasToBlob(rightC));
+
+        const content = await zip.generateAsync({ type: 'blob' });
+        const url = URL.createObjectURL(content);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Escage_Frame_Triple_${Date.now()}.zip`;
+        a.click();
+        URL.revokeObjectURL(url);
+      } finally {
+        btn.innerHTML = origText;
+        btn.disabled = false;
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      state.demoImg = createDemoPhoto();
+      syncPaletteUI();
+      updatePreview();
+    });
+  </script>
+</body>
+</html>
