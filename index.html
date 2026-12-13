@@ -35,6 +35,7 @@
     .main-stage {
       flex: 1;
       min-width: 0;
+      min-height: 100vh;
       display: flex;
       flex-direction: column;
       background-color: #0f1115;
@@ -43,10 +44,12 @@
     }
     .stage-viewport {
       flex: 1;
+      min-height: calc(100vh - 56px);
       display: flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 28px;
+      padding: 24px;
       overflow: auto;
     }
     .slice-card {
@@ -63,16 +66,19 @@
       display: block;
       background-color: #ebebeb;
       box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.08);
     }
     .preview-img:active {
       cursor: grabbing;
     }
     .slice-img {
-      height: 64vh;
+      height: 540px;
+      max-height: 62vh;
       width: auto;
+      min-width: 200px;
     }
     .single-img {
-      max-height: 76vh;
+      max-height: 74vh;
       max-width: 86vw;
       width: auto;
       height: auto;
@@ -325,7 +331,13 @@
         </div>
       </header>
 
-      <!-- 画布居中展示区（使用标准 img 承接高清渲染帧，彻底消除 Flex 下 canvas 宽高塌陷） -->
+      <!-- 页面内实时诊断与错误输出面板 -->
+      <div id="debugBanner" style="margin: 14px 24px 0 24px; padding: 10px 14px; border-radius: 8px; font-family: ui-monospace, monospace; font-size: 12px; background: rgba(24, 24, 27, 0.92); border: 1px solid #3f3f46; color: #a1a1aa; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+        <div id="debugText" style="word-break: break-all;">[诊断初始化中] 正在检测脚本执行状态...</div>
+        <button type="button" onclick="document.getElementById('debugBanner').style.display='none'" style="background: #27272a; color: #e4e4e7; border: 1px solid #52525b; border-radius: 4px; padding: 2px 8px; font-size: 11px; cursor: pointer; flex-shrink: 0;">隐藏提示</button>
+      </div>
+
+      <!-- 画布居中展示区 -->
       <div class="stage-viewport">
         <!-- 单张 / 全览共用展示 -->
         <div id="singlePreviewWrap" style="display: none; position: relative;">
@@ -333,7 +345,7 @@
         </div>
 
         <!-- 三连图并排预览 -->
-        <div id="slicesPreviewWrap" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 18px;">
+        <div id="slicesPreviewWrap" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 18px; width: 100%;">
           <div class="slice-card">
             <img id="slice1Img" class="preview-img slice-img" alt="01_档案主图" draggable="false" />
             <span class="text-[11px] font-mono text-zinc-400 mt-2 inline-block">01_档案主图 (1080×1350).jpg</span>
@@ -352,6 +364,46 @@
   </div>
 
   <script>
+    // ==========================================
+    // 0. 页面内错误监控与渲染诊断器
+    // ==========================================
+    const debugLogs = [];
+    function reportDiag(level, msg) {
+      const banner = document.getElementById('debugBanner');
+      const textEl = document.getElementById('debugText');
+      if (!banner || !textEl) return;
+
+      const time = new Date().toLocaleTimeString();
+      debugLogs.push(`[${time}] ${msg}`);
+      if (debugLogs.length > 5) debugLogs.shift();
+
+      banner.style.display = 'flex';
+      if (level === 'error') {
+        banner.style.background = 'rgba(127, 29, 29, 0.92)';
+        banner.style.borderColor = '#ef4444';
+        banner.style.color = '#fecaca';
+      } else if (level === 'ok') {
+        banner.style.background = 'rgba(6, 78, 59, 0.75)';
+        banner.style.borderColor = '#10b981';
+        banner.style.color = '#a7f3d0';
+      } else {
+        banner.style.background = 'rgba(24, 24, 27, 0.92)';
+        banner.style.borderColor = '#3f3f46';
+        banner.style.color = '#d4d4d8';
+      }
+      textEl.innerHTML = debugLogs.map(line => `<div>${line}</div>`).join('');
+    }
+
+    window.onerror = function (message, source, lineno, colno, error) {
+      const stack = error && error.stack ? ` | Stack: ${error.stack}` : '';
+      reportDiag('error', `JS 报错: ${message} (行 ${lineno}:${colno})${stack}`);
+      return false;
+    };
+
+    window.addEventListener('unhandledrejection', function (event) {
+      reportDiag('error', `Promise 异常: ${event.reason}`);
+    });
+
     // ==========================================
     // 1. 纯原生零依赖二进制 EXIF 解析引擎
     // ==========================================
@@ -498,6 +550,9 @@
       c.width = 1600;
       c.height = 1200;
       const ctx = c.getContext('2d');
+      if (!ctx) {
+        throw new Error('浏览器无法创建 2D Canvas 上下文 (getContext("2d") 返回 null)');
+      }
 
       ctx.fillStyle = '#d4d6d8';
       ctx.fillRect(0, 0, 1600, 1200);
@@ -948,46 +1003,69 @@
     }
 
     // ==========================================
-    // 7. 界面刷新与交互绑定 (通过标准 img 渲染避免 canvas 尺寸塌陷)
+    // 7. 界面刷新与交互绑定
     // ==========================================
     function updatePreview() {
-      const previewImg = document.getElementById('previewImg');
-      const singleWrap = document.getElementById('singlePreviewWrap');
-      const slicesWrap = document.getElementById('slicesPreviewWrap');
+      try {
+        const previewImg = document.getElementById('previewImg');
+        const singleWrap = document.getElementById('singlePreviewWrap');
+        const slicesWrap = document.getElementById('slicesPreviewWrap');
 
-      if (state.viewMode === 'slices') {
-        singleWrap.style.display = 'none';
-        slicesWrap.style.display = 'flex';
+        if (!previewImg || !singleWrap || !slicesWrap) {
+          throw new Error('找不到预览容器 DOM 节点 (#previewImg / #slicesPreviewWrap)');
+        }
 
-        const firstC = renderFirstArchiveFrame();
-        document.getElementById('slice1Img').src = firstC.toDataURL('image/jpeg', 0.92);
+        if (state.viewMode === 'slices') {
+          singleWrap.style.display = 'none';
+          slicesWrap.style.display = 'flex';
 
-        const pairC = renderBorderlessSeamlessPair(false);
-        const halfW = 1080;
-        const h = 1350;
+          const firstC = renderFirstArchiveFrame();
+          const url1 = firstC.toDataURL('image/jpeg', 0.92);
 
-        const leftC = document.createElement('canvas');
-        leftC.width = halfW;
-        leftC.height = h;
-        leftC.getContext('2d').drawImage(pairC, 0, 0, halfW, h, 0, 0, halfW, h);
+          const pairC = renderBorderlessSeamlessPair(false);
+          const halfW = 1080;
+          const h = 1350;
 
-        const rightC = document.createElement('canvas');
-        rightC.width = halfW;
-        rightC.height = h;
-        rightC.getContext('2d').drawImage(pairC, halfW, 0, halfW, h, 0, 0, halfW, h);
+          const leftC = document.createElement('canvas');
+          leftC.width = halfW;
+          leftC.height = h;
+          leftC.getContext('2d').drawImage(pairC, 0, 0, halfW, h, 0, 0, halfW, h);
 
-        document.getElementById('slice2Img').src = leftC.toDataURL('image/jpeg', 0.92);
-        document.getElementById('slice3Img').src = rightC.toDataURL('image/jpeg', 0.92);
-      } else if (state.viewMode === 'single') {
-        singleWrap.style.display = 'block';
-        slicesWrap.style.display = 'none';
-        const rendered = renderFirstArchiveFrame();
-        previewImg.src = rendered.toDataURL('image/jpeg', 0.94);
-      } else if (state.viewMode === 'panorama') {
-        singleWrap.style.display = 'block';
-        slicesWrap.style.display = 'none';
-        const rendered = renderBorderlessSeamlessPair(true);
-        previewImg.src = rendered.toDataURL('image/jpeg', 0.94);
+          const rightC = document.createElement('canvas');
+          rightC.width = halfW;
+          rightC.height = h;
+          rightC.getContext('2d').drawImage(pairC, halfW, 0, halfW, h, 0, 0, halfW, h);
+
+          const url2 = leftC.toDataURL('image/jpeg', 0.92);
+          const url3 = rightC.toDataURL('image/jpeg', 0.92);
+
+          const img1 = document.getElementById('slice1Img');
+          const img2 = document.getElementById('slice2Img');
+          const img3 = document.getElementById('slice3Img');
+
+          img1.src = url1;
+          img2.src = url2;
+          img3.src = url3;
+
+          reportDiag('ok', `渲染完成：三连图已生成 (DataURL 长度: ${url1.length} / ${url2.length} / ${url3.length} 字节)`);
+        } else if (state.viewMode === 'single') {
+          singleWrap.style.display = 'block';
+          slicesWrap.style.display = 'none';
+          const rendered = renderFirstArchiveFrame();
+          const url = rendered.toDataURL('image/jpeg', 0.94);
+          previewImg.src = url;
+          reportDiag('ok', `渲染完成：第1张档案主图已生成 (${url.length} 字节)`);
+        } else if (state.viewMode === 'panorama') {
+          singleWrap.style.display = 'block';
+          slicesWrap.style.display = 'none';
+          const rendered = renderBorderlessSeamlessPair(true);
+          const url = rendered.toDataURL('image/jpeg', 0.94);
+          previewImg.src = url;
+          reportDiag('ok', `渲染完成：无缝双拼全览图已生成 (${url.length} 字节)`);
+        }
+      } catch (err) {
+        reportDiag('error', `渲染失败 (${err.name}): ${err.message}`);
+        console.error(err);
       }
     }
 
@@ -1072,29 +1150,34 @@
 
       const bufReader = new FileReader();
       bufReader.onload = (e) => {
-        const tags = parseExifFromBuffer(e.target.result);
-        if (tags && (tags[0x0110] || tags[0x829A] || tags[0x829D] || tags[0x8827] || tags[0x920A])) {
-          const cam = formatCameraModel(tags[0x010F], tags[0x0110]);
-          const focal = tags[0x920A] ? `${Math.round(tags[0x920A])}mm` : '';
-          const fNum = tags[0x829D] ? `F${Number(tags[0x829D].toFixed(1))}` : '';
-          const shutter = formatShutterSpeed(tags[0x829A]);
-          const iso = tags[0x8827] ? `ISO ${tags[0x8827]}` : '';
+        try {
+          const tags = parseExifFromBuffer(e.target.result);
+          if (tags && (tags[0x0110] || tags[0x829A] || tags[0x829D] || tags[0x8827] || tags[0x920A])) {
+            const cam = formatCameraModel(tags[0x010F], tags[0x0110]);
+            const focal = tags[0x920A] ? `${Math.round(tags[0x920A])}mm` : '';
+            const fNum = tags[0x829D] ? `F${Number(tags[0x829D].toFixed(1))}` : '';
+            const shutter = formatShutterSpeed(tags[0x829A]);
+            const iso = tags[0x8827] ? `ISO ${tags[0x8827]}` : '';
 
-          if (cam) { state.camera = cam; document.getElementById('cameraInput').value = cam; }
-          if (focal) { state.focal = focal; document.getElementById('focalInput').value = focal; }
-          if (fNum) { state.aperture = fNum; document.getElementById('apertureInput').value = fNum; }
-          if (shutter) { state.shutter = shutter; document.getElementById('shutterInput').value = shutter; }
-          if (iso) { state.iso = iso; document.getElementById('isoInput').value = iso; }
+            if (cam) { state.camera = cam; document.getElementById('cameraInput').value = cam; }
+            if (focal) { state.focal = focal; document.getElementById('focalInput').value = focal; }
+            if (fNum) { state.aperture = fNum; document.getElementById('apertureInput').value = fNum; }
+            if (shutter) { state.shutter = shutter; document.getElementById('shutterInput').value = shutter; }
+            if (iso) { state.iso = iso; document.getElementById('isoInput').value = iso; }
 
-          state.medium = 'DGT';
-          document.getElementById('mediumSelect').value = 'DGT';
+            state.medium = 'DGT';
+            document.getElementById('mediumSelect').value = 'DGT';
 
-          statusEl.innerHTML = `<span class="text-emerald-400">✓ 已读取原生 EXIF 参数并提取 5 色色卡</span>`;
-        } else {
-          statusEl.innerHTML = `<span class="text-amber-400">! 无原生 EXIF 数据（若为胶片扫描件可切换为 FLM）</span>`;
+            statusEl.innerHTML = `<span class="text-emerald-400">✓ 已读取原生 EXIF 参数并提取 5 色色卡</span>`;
+          } else {
+            statusEl.innerHTML = `<span class="text-amber-400">! 无原生 EXIF 数据（若为胶片扫描件可切换为 FLM）</span>`;
+          }
+          updatePreview();
+        } catch (err) {
+          reportDiag('error', `EXIF 解析报错: ${err.message}`);
         }
-        updatePreview();
       };
+      bufReader.onerror = () => reportDiag('error', '读取文件二进制流失败');
       bufReader.readAsArrayBuffer(file);
 
       const imgUrl = URL.createObjectURL(file);
@@ -1110,6 +1193,7 @@
         syncPaletteUI();
         updatePreview();
       };
+      img.onerror = () => reportDiag('error', `图片解码失败: ${file.name} (${file.type || '未知格式'})`);
       img.src = imgUrl;
     }
 
@@ -1237,7 +1321,7 @@
 
       try {
         if (typeof JSZip === 'undefined') {
-          alert('ZIP 组件仍在加载，请稍候 1 秒或先使用单张下载按钮。');
+          reportDiag('error', 'JSZip 外部库未加载（可能当前处于离线状态），请先使用下方“仅下载第1张档案主图”按钮');
           return;
         }
         const zip = new JSZip();
@@ -1270,6 +1354,8 @@
         a.download = `Escage_Archive_${prefix}_${Date.now()}.zip`;
         a.click();
         URL.revokeObjectURL(url);
+      } catch (err) {
+        reportDiag('error', `ZIP 打包导出报错: ${err.message}`);
       } finally {
         btn.innerHTML = origText;
         btn.disabled = false;
@@ -1277,17 +1363,25 @@
     });
 
     function initApp() {
-      document.getElementById('archiveInput').value = state.archiveText;
-      document.getElementById('copyrightInput').value = state.copyright;
+      try {
+        reportDiag('info', '正在初始化应用...');
+        document.getElementById('archiveInput').value = state.archiveText;
+        document.getElementById('copyrightInput').value = state.copyright;
 
-      ['previewImg', 'slice1Img', 'slice2Img', 'slice3Img'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) bindPreviewGestures(el);
-      });
+        ['previewImg', 'slice1Img', 'slice2Img', 'slice3Img'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.addEventListener('error', () => reportDiag('error', `图片节点 #${id} 加载数据失败`));
+            bindPreviewGestures(el);
+          }
+        });
 
-      state.demoImg = createDemoPhoto();
-      syncPaletteUI();
-      updatePreview();
+        state.demoImg = createDemoPhoto();
+        syncPaletteUI();
+        updatePreview();
+      } catch (err) {
+        reportDiag('error', `初始化报错 (${err.name}): ${err.message}`);
+      }
     }
 
     initApp();
