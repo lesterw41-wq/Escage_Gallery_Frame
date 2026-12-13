@@ -73,12 +73,12 @@
     }
     .slice-img {
       height: 540px;
-      max-height: 62vh;
+      max-height: 66vh;
       width: auto;
       min-width: 200px;
     }
     .single-img {
-      max-height: 74vh;
+      max-height: 76vh;
       max-width: 86vw;
       width: auto;
       height: auto;
@@ -331,10 +331,10 @@
         </div>
       </header>
 
-      <!-- 页面内实时诊断与错误输出面板 -->
-      <div id="debugBanner" style="margin: 14px 24px 0 24px; padding: 10px 14px; border-radius: 8px; font-family: ui-monospace, monospace; font-size: 12px; background: rgba(24, 24, 27, 0.92); border: 1px solid #3f3f46; color: #a1a1aa; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
-        <div id="debugText" style="word-break: break-all;">[诊断初始化中] 正在检测脚本执行状态...</div>
-        <button type="button" onclick="document.getElementById('debugBanner').style.display='none'" style="background: #27272a; color: #e4e4e7; border: 1px solid #52525b; border-radius: 4px; padding: 2px 8px; font-size: 11px; cursor: pointer; flex-shrink: 0;">隐藏提示</button>
+      <!-- 仅在发生异常时自动弹出的错误横幅 -->
+      <div id="debugBanner" style="display: none; margin: 14px 24px 0 24px; padding: 10px 14px; border-radius: 8px; font-family: ui-monospace, monospace; font-size: 12px; background: rgba(127, 29, 29, 0.92); border: 1px solid #ef4444; color: #fecaca; align-items: center; justify-content: space-between; gap: 12px;">
+        <div id="debugText" style="word-break: break-all;"></div>
+        <button type="button" onclick="document.getElementById('debugBanner').style.display='none'" style="background: #27272a; color: #e4e4e7; border: 1px solid #52525b; border-radius: 4px; padding: 2px 8px; font-size: 11px; cursor: pointer; flex-shrink: 0;">隐藏</button>
       </div>
 
       <!-- 画布居中展示区 -->
@@ -365,43 +365,23 @@
 
   <script>
     // ==========================================
-    // 0. 页面内错误监控与渲染诊断器
+    // 0. 异常监控（正常运行时保持静默不遮挡画面）
     // ==========================================
-    const debugLogs = [];
-    function reportDiag(level, msg) {
+    function reportError(msg) {
       const banner = document.getElementById('debugBanner');
       const textEl = document.getElementById('debugText');
       if (!banner || !textEl) return;
-
-      const time = new Date().toLocaleTimeString();
-      debugLogs.push(`[${time}] ${msg}`);
-      if (debugLogs.length > 5) debugLogs.shift();
-
       banner.style.display = 'flex';
-      if (level === 'error') {
-        banner.style.background = 'rgba(127, 29, 29, 0.92)';
-        banner.style.borderColor = '#ef4444';
-        banner.style.color = '#fecaca';
-      } else if (level === 'ok') {
-        banner.style.background = 'rgba(6, 78, 59, 0.75)';
-        banner.style.borderColor = '#10b981';
-        banner.style.color = '#a7f3d0';
-      } else {
-        banner.style.background = 'rgba(24, 24, 27, 0.92)';
-        banner.style.borderColor = '#3f3f46';
-        banner.style.color = '#d4d4d8';
-      }
-      textEl.innerHTML = debugLogs.map(line => `<div>${line}</div>`).join('');
+      textEl.textContent = msg;
     }
 
-    window.onerror = function (message, source, lineno, colno, error) {
-      const stack = error && error.stack ? ` | Stack: ${error.stack}` : '';
-      reportDiag('error', `JS 报错: ${message} (行 ${lineno}:${colno})${stack}`);
+    window.onerror = function (message, source, lineno, colno) {
+      reportError(`脚本报错: ${message} (行 ${lineno}:${colno})`);
       return false;
     };
 
     window.addEventListener('unhandledrejection', function (event) {
-      reportDiag('error', `Promise 异常: ${event.reason}`);
+      reportError(`异步异常: ${event.reason}`);
     });
 
     // ==========================================
@@ -550,9 +530,6 @@
       c.width = 1600;
       c.height = 1200;
       const ctx = c.getContext('2d');
-      if (!ctx) {
-        throw new Error('浏览器无法创建 2D Canvas 上下文 (getContext("2d") 返回 null)');
-      }
 
       ctx.fillStyle = '#d4d6d8';
       ctx.fillRect(0, 0, 1600, 1200);
@@ -871,8 +848,8 @@
       const photoBottomY = photoY + photoH; // 1085.00px
       const row1TopY = photoBottomY + 20.80; // 1105.80px
 
-      // 3. 左上展签第一列：档案编号 (DGT_01 / FLM_01) — #353535
-      const codeText = `${state.medium}_${state.indexStr.trim() || '01'}`;
+      // 3. 左上展签第一列：档案编号 (DGT. 01 / FLM. 01) — #353535
+      const codeText = `${state.medium}. ${state.indexStr.trim() || '01'}`;
       ctx.fillStyle = '#353535';
       ctx.font = `500 17px ${monoFont}`;
       ctx.textAlign = 'left';
@@ -880,7 +857,7 @@
       ctx.fillText(codeText, 20, row1TopY);
 
       const codeWidth = ctx.measureText(codeText).width;
-      const col2X = Math.max(122, Math.round(20 + codeWidth + 42));
+      const col2X = Math.max(128, Math.round(20 + codeWidth + 42));
 
       // 4. 左上展签第二列：ARCHIVE_2026 (#353535) + 作品中文主标题 (#101010)
       const archiveStr = state.archiveText.trim();
@@ -1012,7 +989,7 @@
         const slicesWrap = document.getElementById('slicesPreviewWrap');
 
         if (!previewImg || !singleWrap || !slicesWrap) {
-          throw new Error('找不到预览容器 DOM 节点 (#previewImg / #slicesPreviewWrap)');
+          throw new Error('找不到预览容器 DOM 节点');
         }
 
         if (state.viewMode === 'slices') {
@@ -1020,7 +997,7 @@
           slicesWrap.style.display = 'flex';
 
           const firstC = renderFirstArchiveFrame();
-          const url1 = firstC.toDataURL('image/jpeg', 0.92);
+          document.getElementById('slice1Img').src = firstC.toDataURL('image/jpeg', 0.92);
 
           const pairC = renderBorderlessSeamlessPair(false);
           const halfW = 1080;
@@ -1036,35 +1013,21 @@
           rightC.height = h;
           rightC.getContext('2d').drawImage(pairC, halfW, 0, halfW, h, 0, 0, halfW, h);
 
-          const url2 = leftC.toDataURL('image/jpeg', 0.92);
-          const url3 = rightC.toDataURL('image/jpeg', 0.92);
-
-          const img1 = document.getElementById('slice1Img');
-          const img2 = document.getElementById('slice2Img');
-          const img3 = document.getElementById('slice3Img');
-
-          img1.src = url1;
-          img2.src = url2;
-          img3.src = url3;
-
-          reportDiag('ok', `渲染完成：三连图已生成 (DataURL 长度: ${url1.length} / ${url2.length} / ${url3.length} 字节)`);
+          document.getElementById('slice2Img').src = leftC.toDataURL('image/jpeg', 0.92);
+          document.getElementById('slice3Img').src = rightC.toDataURL('image/jpeg', 0.92);
         } else if (state.viewMode === 'single') {
           singleWrap.style.display = 'block';
           slicesWrap.style.display = 'none';
           const rendered = renderFirstArchiveFrame();
-          const url = rendered.toDataURL('image/jpeg', 0.94);
-          previewImg.src = url;
-          reportDiag('ok', `渲染完成：第1张档案主图已生成 (${url.length} 字节)`);
+          previewImg.src = rendered.toDataURL('image/jpeg', 0.94);
         } else if (state.viewMode === 'panorama') {
           singleWrap.style.display = 'block';
           slicesWrap.style.display = 'none';
           const rendered = renderBorderlessSeamlessPair(true);
-          const url = rendered.toDataURL('image/jpeg', 0.94);
-          previewImg.src = url;
-          reportDiag('ok', `渲染完成：无缝双拼全览图已生成 (${url.length} 字节)`);
+          previewImg.src = rendered.toDataURL('image/jpeg', 0.94);
         }
       } catch (err) {
-        reportDiag('error', `渲染失败 (${err.name}): ${err.message}`);
+        reportError(`渲染失败 (${err.name}): ${err.message}`);
         console.error(err);
       }
     }
@@ -1174,10 +1137,10 @@
           }
           updatePreview();
         } catch (err) {
-          reportDiag('error', `EXIF 解析报错: ${err.message}`);
+          reportError(`EXIF 解析报错: ${err.message}`);
         }
       };
-      bufReader.onerror = () => reportDiag('error', '读取文件二进制流失败');
+      bufReader.onerror = () => reportError('读取文件二进制流失败');
       bufReader.readAsArrayBuffer(file);
 
       const imgUrl = URL.createObjectURL(file);
@@ -1193,7 +1156,7 @@
         syncPaletteUI();
         updatePreview();
       };
-      img.onerror = () => reportDiag('error', `图片解码失败: ${file.name} (${file.type || '未知格式'})`);
+      img.onerror = () => reportError(`图片解码失败: ${file.name} (${file.type || '未知格式'})`);
       img.src = imgUrl;
     }
 
@@ -1308,7 +1271,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `Escage_${state.medium}_${state.indexStr || '01'}_1080x1350.jpg`;
+      a.download = `Escage_${state.medium}. ${state.indexStr.trim() || '01'}_1080x1350.jpg`;
       a.click();
       URL.revokeObjectURL(url);
     });
@@ -1321,11 +1284,11 @@
 
       try {
         if (typeof JSZip === 'undefined') {
-          reportDiag('error', 'JSZip 外部库未加载（可能当前处于离线状态），请先使用下方“仅下载第1张档案主图”按钮');
+          reportError('JSZip 外部库未加载（可能当前处于离线状态），请先使用下方“仅下载第1张档案主图”按钮');
           return;
         }
         const zip = new JSZip();
-        const prefix = `${state.medium}_${state.indexStr.trim() || '01'}`;
+        const prefix = `${state.medium}. ${state.indexStr.trim() || '01'}`;
 
         const firstCanvas = renderFirstArchiveFrame();
         zip.file(`01_${prefix}_档案主图_1080x1350.jpg`, await canvasToBlob(firstCanvas));
@@ -1355,7 +1318,7 @@
         a.click();
         URL.revokeObjectURL(url);
       } catch (err) {
-        reportDiag('error', `ZIP 打包导出报错: ${err.message}`);
+        reportError(`ZIP 打包导出报错: ${err.message}`);
       } finally {
         btn.innerHTML = origText;
         btn.disabled = false;
@@ -1364,14 +1327,13 @@
 
     function initApp() {
       try {
-        reportDiag('info', '正在初始化应用...');
         document.getElementById('archiveInput').value = state.archiveText;
         document.getElementById('copyrightInput').value = state.copyright;
 
         ['previewImg', 'slice1Img', 'slice2Img', 'slice3Img'].forEach(id => {
           const el = document.getElementById(id);
           if (el) {
-            el.addEventListener('error', () => reportDiag('error', `图片节点 #${id} 加载数据失败`));
+            el.addEventListener('error', () => reportError(`图片节点 #${id} 加载数据失败`));
             bindPreviewGestures(el);
           }
         });
@@ -1380,7 +1342,7 @@
         syncPaletteUI();
         updatePreview();
       } catch (err) {
-        reportDiag('error', `初始化报错 (${err.name}): ${err.message}`);
+        reportError(`初始化报错 (${err.name}): ${err.message}`);
       }
     }
 
