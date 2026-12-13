@@ -159,7 +159,7 @@
           <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400">4. 画面裁剪与移动</label>
           <button type="button" id="resetCropBtn" class="text-[10px] text-zinc-400 hover:text-white underline cursor-pointer">重置裁剪</button>
         </div>
-        <p class="text-[11px] text-zinc-500">支持直接在右侧画布上<span class="text-zinc-300">按住拖拽移动</span>或<span class="text-zinc-300">滚轮缩放</span>：</p>
+        <p class="text-[11px] text-zinc-500">支持直接在画布上<span class="text-zinc-300">上下左右拖拽</span>或<span class="text-zinc-300">滚轮缩放</span>：</p>
         <div class="space-y-2">
           <div>
             <div class="flex justify-between text-[11px] text-zinc-400 mb-0.5">
@@ -191,7 +191,9 @@
       <div class="space-y-2.5 pt-2 border-t border-zinc-800/80">
         <div class="flex items-center justify-between">
           <label class="block text-xs font-semibold uppercase tracking-wider text-zinc-400">5. 色彩提取色卡 & 版权</label>
-          <button type="button" id="reExtractBtn" class="text-[10px] text-zinc-400 hover:text-white underline cursor-pointer">重新提取</button>
+          <button type="button" id="reExtractBtn" class="text-[10px] bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-2 py-0.5 rounded border border-zinc-700 transition cursor-pointer">
+            ↻ 重新提取配色
+          </button>
         </div>
         <div class="grid grid-cols-5 gap-2" id="paletteControls">
           <label class="block cursor-pointer group">
@@ -312,3 +314,929 @@
       const endian = view.getUint16(tiffOffset, false);
       const littleEndian = endian === 0x4949;
       if (!littleEndian && endian !== 0x4D4D) return null;
+
+      const firstIFDOffset = view.getUint32(tiffOffset + 4, littleEndian);
+      const tags = readIFD(view, tiffOffset, tiffOffset + firstIFDOffset, littleEndian);
+
+      if (tags[0x8769]) {
+        const exifTags = readIFD(view, tiffOffset, tiffOffset + tags[0x8769], littleEndian);
+        Object.assign(tags, exifTags);
+      }
+      return tags;
+    }
+
+    function readIFD(view, tiffStart, dirStart, littleEndian) {
+      const entries = {};
+      if (dirStart + 2 > view.byteLength) return entries;
+      const numEntries = view.getUint16(dirStart, littleEndian);
+
+      for (let i = 0; i < numEntries; i++) {
+        const entryOffset = dirStart + 2 + i * 12;
+        if (entryOffset + 12 > view.byteLength) break;
+        const tag = view.getUint16(entryOffset, littleEndian);
+        const type = view.getUint16(entryOffset + 2, littleEndian);
+        const count = view.getUint32(entryOffset + 4, littleEndian);
+        const valueOffset = entryOffset + 8;
+
+        entries[tag] = readTagValue(view, tiffStart, valueOffset, type, count, littleEndian);
+      }
+      return entries;
+    }
+
+    function readTagValue(view, tiffStart, valueOffset, type, count, littleEndian) {
+      const typeSizes = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 };
+      const totalBytes = (typeSizes[type] || 1) * count;
+      const dataOffset = totalBytes > 4 ? tiffStart + view.getUint32(valueOffset, littleEndian) : valueOffset;
+
+      if (dataOffset + totalBytes > view.byteLength) return null;
+
+      if (type === 2) {
+        let str = "";
+        for (let i = 0; i < count - 1; i++) {
+          const ch = view.getUint8(dataOffset + i);
+          if (ch === 0) break;
+          str += String.fromCharCode(ch);
+        }
+        return str.trim();
+      }
+      if (type === 3) {
+        return view.getUint16(dataOffset, littleEndian);
+      }
+      if (type === 4) {
+        return view.getUint32(dataOffset, littleEndian);
+      }
+      if (type === 5) {
+        const num = view.getUint32(dataOffset, littleEndian);
+        const den = view.getUint32(dataOffset + 4, littleEndian);
+        return den ? num / den : 0;
+      }
+      if (type === 10) {
+        const num = view.getInt32(dataOffset, littleEndian);
+        const den = view.getInt32(dataOffset + 4, littleEndian);
+        return den ? num / den : 0;
+      }
+      return null;
+    }
+
+    function formatCameraModel(make, model) {
+      if (!model && !make) return "";
+      let m = (model || "").toUpperCase().trim();
+      let mk = (make || "").toUpperCase().trim();
+      m = m.replace(/^ILCE-/, "A");
+      if (mk && !m.startsWith(mk) && !mk.includes("SONY") && !mk.includes("DJI")) {
+        return `${mk} ${m}`;
+      }
+      if (mk.includes("SONY") && !m.startsWith("SONY")) {
+        return `SONY ${m}`;
+      }
+      return m || mk;
+    }
+
+    function formatShutterSpeed(val) {
+      if (!val || val <= 0) return "";
+      if (val >= 1) {
+        return Number.isInteger(val) ? `${val}s` : `${val.toFixed(1)}s`;
+      }
+      const denom = Math.round(1 / val);
+      return `1/${denom}`;
+    }
+
+    // ==========================================
+    // 2. 应用状态
+    // ==========================================
+    const currentYear = new Date().getFullYear();
+
+    const state = {
+      photoImg: null,
+      demoImg: null,
+      viewMode: 'slices',
+      medium: 'DGT',
+      indexStr: '01',
+      archiveText: `ARCHIVE_${currentYear}`,
+      title: '地表之下',
+      focal: '24mm',
+      aperture: 'F2.8',
+      shutter: '1/50',
+      iso: 'ISO 100',
+      camera: 'SONY A6400',
+      copyright: `© ${currentYear} ESCAGE.ALL RIGHTS RESERVED.`,
+      palette: ['#8b7d6b', '#c8b89d', '#4a4e54', '#e08256', '#d4d6d8'],
+      extractSeed: 0,
+      zoom: 1.0,
+      panX: 0,
+      panY: 0
+    };
+
+    function createDemoPhoto() {
+      const c = document.createElement('canvas');
+      c.width = 1600;
+      c.height = 1200;
+      const ctx = c.getContext('2d');
+
+      ctx.fillStyle = '#d4d6d8';
+      ctx.fillRect(0, 0, 1600, 1200);
+
+      ctx.fillStyle = '#4a4e54';
+      ctx.beginPath();
+      ctx.moveTo(260, 0);
+      ctx.bezierCurveTo(320, 380, 950, 420, 1420, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      for (let i = 0; i < 14; i++) {
+        ctx.strokeStyle = i % 2 === 0 ? '#c8b89d' : '#18181b';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(320 + i * 32, 0);
+        ctx.bezierCurveTo(380 + i * 32, 310, 920 + i * 24, 340, 1340 - i * 16, 0);
+        ctx.stroke();
+      }
+
+      const floorGrad = ctx.createLinearGradient(0, 740, 0, 1200);
+      floorGrad.addColorStop(0, '#c8cace');
+      floorGrad.addColorStop(1, '#a1a5ab');
+      ctx.fillStyle = floorGrad;
+      ctx.fillRect(0, 760, 1600, 440);
+
+      ctx.strokeStyle = '#e08256';
+      ctx.lineWidth = 28;
+      ctx.beginPath();
+      ctx.moveTo(0, 860);
+      ctx.lineTo(1320, 960);
+      ctx.stroke();
+
+      return c;
+    }
+
+    // ==========================================
+    // 3. 高对比 K-Means++ 色彩提取引擎 (支持多次切换不同风格)
+    // ==========================================
+    function rgbToHex(r, g, b) {
+      return '#' + [r, g, b].map(x => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0')).join('');
+    }
+
+    function rgbToHsl(r, g, b) {
+      r /= 255; g /= 255; b /= 255;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      let h = 0, s = 0;
+      const l = (max + min) / 2;
+      if (max !== min) {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        switch (max) {
+          case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+          case g: h = (b - r) / d + 2; break;
+          case b: h = (r - g) / d + 4; break;
+        }
+        h /= 6;
+      }
+      return [h, s, l];
+    }
+
+    // 感知加权欧氏距离（增强色相与明度反差）
+    function perceptualDistSq(c1, c2) {
+      const rmean = (c1[0] + c2[0]) / 2;
+      const dr = c1[0] - c2[0];
+      const dg = c1[1] - c2[1];
+      const db = c1[2] - c2[2];
+      return (((512 + rmean) * dr * dr) >> 8) + 4 * dg * dg + (((767 - rmean) * db * db) >> 8);
+    }
+
+    function extractDominantPalette(img, count = 5, seed = 0) {
+      const sampleC = document.createElement('canvas');
+      const size = 96;
+      sampleC.width = size;
+      sampleC.height = size;
+      const ctx = sampleC.getContext('2d');
+      ctx.drawImage(img, 0, 0, size, size);
+
+      const data = ctx.getImageData(0, 0, size, size).data;
+      const samples = [];
+
+      // 不同 seed 采用不同的区域权重策略，让每次重新提取都有针对性变化
+      const mode = seed % 4;
+
+      for (let y = 0; y < size; y += 2) {
+        for (let x = 0; x < size; x += 2) {
+          const idx = (y * size + x) * 4;
+          const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+          const [h, s, l] = rgbToHsl(r, g, b);
+
+          // 过滤极端的死黑与纯白溢出像素，避免色卡灰蒙蒙
+          if (l < 0.04 || l > 0.97) continue;
+
+          // 计算样本权重：大幅提升高饱和度点缀色的被选中概率
+          let weight = 1 + Math.pow(s, 1.4) * 5.5;
+
+          if (mode === 1) {
+            // 模式1：侧重画面视觉中心区域主体色
+            const dx = (x / size) - 0.5;
+            const dy = (y / size) - 0.5;
+            const centerBoost = Math.max(0.2, 1.8 - Math.sqrt(dx * dx + dy * dy) * 2.5);
+            weight *= centerBoost;
+          } else if (mode === 2) {
+            // 模式2：极致高饱和点缀色优先（突出碰撞感）
+            weight = 0.5 + Math.pow(s, 2.0) * 10.0;
+          } else if (mode === 3) {
+            // 模式3：明暗戏剧反差优先（高光 + 暗部 + 艳色）
+            const contrastBoost = Math.abs(l - 0.5) * 3.0 + s * 4.0;
+            weight = 1 + contrastBoost;
+          }
+
+          samples.push({ rgb: [r, g, b], weight, s, l, h });
+        }
+      }
+
+      if (samples.length < count) {
+        return ['#262626', '#8b7d6b', '#c8b89d', '#e08256', '#d4d6d8'];
+      }
+
+      // 1. K-Means++ 远距离质心初始化（提取 K=8 个高反差候选簇）
+      const k = Math.min(8, samples.length);
+      const centroids = [];
+
+      // 第一个质心按权重随机抽取
+      let totalW = samples.reduce((acc, p) => acc + p.weight, 0);
+      let randTarget = Math.random() * totalW;
+      let firstIdx = 0;
+      for (let i = 0; i < samples.length; i++) {
+        randTarget -= samples[i].weight;
+        if (randTarget <= 0) {
+          firstIdx = i;
+          break;
+        }
+      }
+      centroids.push([...samples[firstIdx].rgb]);
+
+      // 后续质心按 D^2 * weight 概率抽取，强制拉开色差
+      while (centroids.length < k) {
+        let sumD2 = 0;
+        const d2List = new Float64Array(samples.length);
+        for (let i = 0; i < samples.length; i++) {
+          let minD2 = Infinity;
+          for (let c = 0; c < centroids.length; c++) {
+            const d2 = perceptualDistSq(samples[i].rgb, centroids[c]);
+            if (d2 < minD2) minD2 = d2;
+          }
+          // 平方放大距离差异，让对比色更容易跳出来
+          const score = Math.pow(minD2, 1.35) * samples[i].weight;
+          d2List[i] = score;
+          sumD2 += score;
+        }
+
+        if (sumD2 <= 0) break;
+        let rVal = Math.random() * sumD2;
+        let chosen = samples.length - 1;
+        for (let i = 0; i < samples.length; i++) {
+          rVal -= d2List[i];
+          if (rVal <= 0) {
+            chosen = i;
+            break;
+          }
+        }
+        centroids.push([...samples[chosen].rgb]);
+      }
+
+      // 2. 迭代 8 次 K-Means 收敛到精准色彩中心
+      const clusterWeights = new Float64Array(centroids.length);
+      for (let iter = 0; iter < 8; iter++) {
+        const sumR = new Float64Array(centroids.length);
+        const sumG = new Float64Array(centroids.length);
+        const sumB = new Float64Array(centroids.length);
+        clusterWeights.fill(0);
+
+        for (let i = 0; i < samples.length; i++) {
+          let bestC = 0;
+          let minD = Infinity;
+          for (let c = 0; c < centroids.length; c++) {
+            const d = perceptualDistSq(samples[i].rgb, centroids[c]);
+            if (d < minD) {
+              minD = d;
+              bestC = c;
+            }
+          }
+          const w = samples[i].weight;
+          sumR[bestC] += samples[i].rgb[0] * w;
+          sumG[bestC] += samples[i].rgb[1] * w;
+          sumB[bestC] += samples[i].rgb[2] * w;
+          clusterWeights[bestC] += w;
+        }
+
+        for (let c = 0; c < centroids.length; c++) {
+          if (clusterWeights[c] > 0) {
+            centroids[c][0] = sumR[c] / clusterWeights[c];
+            centroids[c][1] = sumG[c] / clusterWeights[c];
+            centroids[c][2] = sumB[c] / clusterWeights[c];
+          }
+        }
+      }
+
+      // 3. 贪心最大最小距离筛选：从 8 个候选中挑出 5 个彼此对比度最高的颜色
+      const candidates = centroids
+        .map((rgb, idx) => {
+          const [h, s, l] = rgbToHsl(rgb[0], rgb[1], rgb[2]);
+          return {
+            rgb,
+            h, s, l,
+            score: clusterWeights[idx] * (1 + s * 2.2)
+          };
+        })
+        .filter(c => c.score > 0)
+        .sort((a, b) => b.score - a.score);
+
+      const finalPicked = [];
+      if (candidates.length > 0) {
+        finalPicked.push(candidates[0]);
+      }
+
+      while (finalPicked.length < count && finalPicked.length < candidates.length) {
+        let bestCandidate = null;
+        let bestUtility = -1;
+
+        for (const cand of candidates) {
+          if (finalPicked.includes(cand)) continue;
+          let minDist = Infinity;
+          for (const picked of finalPicked) {
+            const d = Math.sqrt(perceptualDistSq(cand.rgb, picked.rgb));
+            if (d < minDist) minDist = d;
+          }
+          // 综合考量与已选颜色的最小色差 + 自身色彩代表性
+          const utility = minDist * Math.pow(cand.score, 0.25);
+          if (utility > bestUtility) {
+            bestUtility = utility;
+            bestCandidate = cand;
+          }
+        }
+
+        if (bestCandidate) {
+          finalPicked.push(bestCandidate);
+        } else {
+          break;
+        }
+      }
+
+      // 4. 按明度从深到浅（或阶梯过渡）排序，让色卡在海报右下角更有节奏与反差美感
+      finalPicked.sort((a, b) => a.l - b.l);
+
+      return finalPicked.map(item => rgbToHex(item.rgb[0], item.rgb[1], item.rgb[2]));
+    }
+
+    function syncPaletteUI() {
+      state.palette.forEach((hex, idx) => {
+        const input = document.getElementById(`swatch${idx}`);
+        const box = document.getElementById(`swatchBox${idx}`);
+        if (input) input.value = hex;
+        if (box) box.style.backgroundColor = hex;
+      });
+    }
+
+    // ==========================================
+    // 4. 铺满裁剪 + 缩放和平移绘制引擎
+    // ==========================================
+    function drawCroppedImage(ctx, img, destX, destY, destW, destH) {
+      if (!img || !img.width || !img.height) return;
+      const imgRatio = img.width / img.height;
+      const boxRatio = destW / destH;
+
+      let baseSw = img.width;
+      let baseSh = img.height;
+      if (imgRatio > boxRatio) {
+        baseSw = img.height * boxRatio;
+      } else {
+        baseSh = img.width / boxRatio;
+      }
+
+      const sw = baseSw / state.zoom;
+      const sh = baseSh / state.zoom;
+
+      const maxOffsetX = Math.max(0, img.width - sw);
+      const maxOffsetY = Math.max(0, img.height - sh);
+
+      const sx = Math.max(0, Math.min(maxOffsetX, (maxOffsetX / 2) + (state.panX / 200) * maxOffsetX));
+      const sy = Math.max(0, Math.min(maxOffsetY, (maxOffsetY / 2) + (state.panY / 200) * maxOffsetY));
+
+      ctx.drawImage(img, sx, sy, sw, sh, destX, destY, destW, destH);
+    }
+
+    // 检查某方向在当前 zoom=1.0 下是否无裁切余量，若是则自动微幅放大以解锁自由上下/左右平移
+    function ensureAxisMovable(axis) {
+      const img = state.photoImg || state.demoImg;
+      if (!img || !img.width || !img.height) return;
+      if (state.zoom > 1.01) return;
+
+      const imgRatio = img.width / img.height;
+      // 首图框比例 1040/1065 ≈ 0.9765，双拼框比例 2160/1350 = 1.6
+      const boxRatio = state.viewMode === 'panorama' ? (2160 / 1350) : (1040 / 1065);
+
+      if (axis === 'y' && imgRatio >= boxRatio) {
+        // 偏横图在接近正方形的框中默认高度占满，自动放大到 1.15x 释放垂直移动空间
+        state.zoom = 1.15;
+        syncCropSliders();
+      } else if (axis === 'x' && imgRatio <= boxRatio) {
+        // 偏竖图在宽框中默认宽度占满，自动放大到 1.15x 释放水平移动空间
+        state.zoom = 1.15;
+        syncCropSliders();
+      }
+    }
+
+    // ==========================================
+    // 5. 第1张策展档案主海报渲染引擎 (1080 × 1350 px)
+    // ==========================================
+    function renderFirstArchiveFrame() {
+      if (!state.demoImg) state.demoImg = createDemoPhoto();
+      const img = state.photoImg || state.demoImg;
+      const canvasW = 1080;
+      const canvasH = 1350;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = canvasW;
+      canvas.height = canvasH;
+      const ctx = canvas.getContext('2d');
+
+      const monoFont = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace';
+      const sansFont = '"Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif';
+
+      // 1. 画板背景色 (#EBEBEB)
+      ctx.fillStyle = '#ebebeb';
+      ctx.fillRect(0, 0, canvasW, canvasH);
+
+      // 2. 主照片区域：1040 × 1065 px @ (20, 20)
+      const photoX = 20;
+      const photoY = 20;
+      const photoW = 1040;
+      const photoH = 1065;
+      drawCroppedImage(ctx, img, photoX, photoY, photoW, photoH);
+
+      const photoBottomY = photoY + photoH; // 1085.00px
+      const row1TopY = photoBottomY + 20.80; // 1105.80px
+
+      // 3. 左上展签第一列：档案编号 (DGT_01 / FLM_01) — #353535
+      const codeText = `${state.medium}_${state.indexStr.trim() || '01'}`;
+      ctx.fillStyle = '#353535';
+      ctx.font = `500 17px ${monoFont}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillText(codeText, 20, row1TopY);
+
+      const codeWidth = ctx.measureText(codeText).width;
+      const col2X = Math.max(122, Math.round(20 + codeWidth + 42));
+
+      // 4. 左上展签第二列：ARCHIVE_2026 (#353535) + 作品中文主标题 (#101010)
+      const archiveStr = state.archiveText.trim();
+      if (archiveStr) {
+        ctx.fillStyle = '#353535';
+        ctx.font = `500 17px ${monoFont}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(archiveStr, col2X, row1TopY);
+      }
+
+      const titleStr = state.title.trim();
+      if (titleStr) {
+        ctx.fillStyle = '#101010';
+        ctx.font = `800 30px ${sansFont}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(titleStr, col2X, row1TopY + 34);
+      }
+
+      // 5. 右上展签第一行：拍摄参数 (24mm | F2.8 | 1/50 | ISO 100) — #353535
+      const paramParts = [
+        state.focal.trim(),
+        state.aperture.trim(),
+        state.shutter.trim(),
+        state.iso.trim()
+      ].filter(Boolean);
+      const paramLine = paramParts.join(' | ');
+
+      if (paramLine) {
+        ctx.fillStyle = '#353535';
+        ctx.font = `500 17px ${monoFont}`;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'top';
+        ctx.fillText(paramLine, 1060, row1TopY);
+      }
+
+      // 6. 右上展签第二行：相机型号 (SONY A6400) — #353535
+      const camStr = state.camera.trim();
+      if (camStr) {
+        ctx.fillStyle = '#353535';
+        ctx.font = `500 17px ${monoFont}`;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'top';
+        ctx.fillText(camStr, 1060, row1TopY + 17 + 19.98);
+      }
+
+      // 7. 底部基线锁定在距离画布底边 20px (y = 1350 - 20 = 1330px)
+      const bottomBaselineY = canvasH - 20; // 1330px
+
+      // 左下角版权声明 — #353535
+      const copyStr = state.copyright.trim();
+      if (copyStr) {
+        ctx.fillStyle = '#353535';
+        ctx.font = `500 14px ${monoFont}`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(copyStr, 20, bottomBaselineY);
+      }
+
+      // 8. 右下角 5 色色彩提取卡片：总宽 153.61px，右对齐 x = 1060px，底边距离画布底边 20px
+      const totalPaletteW = 153.61;
+      const swatchSize = totalPaletteW / state.palette.length;
+      const paletteStartX = 1060 - totalPaletteW;
+      const paletteTopY = bottomBaselineY - swatchSize;
+
+      state.palette.forEach((colorHex, idx) => {
+        ctx.fillStyle = colorHex;
+        ctx.fillRect(
+          paletteStartX + idx * swatchSize,
+          paletteTopY,
+          swatchSize + 0.3,
+          swatchSize
+        );
+      });
+
+      return canvas;
+    }
+
+    // ==========================================
+    // 6. 第2、3张无边无缝双拼图渲染引擎 (2160 × 1350 px -> 切分为 2 × 1080 × 1350 px)
+    // ==========================================
+    function renderBorderlessSeamlessPair(showGuideLine = false) {
+      if (!state.demoImg) state.demoImg = createDemoPhoto();
+      const img = state.photoImg || state.demoImg;
+      const canvasW = 2160;
+      const canvasH = 1350;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = canvasW;
+      canvas.height = canvasH;
+      const ctx = canvas.getContext('2d');
+
+      drawCroppedImage(ctx, img, 0, 0, canvasW, canvasH);
+
+      if (showGuideLine) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.85)';
+        ctx.lineWidth = 3;
+        ctx.setLineDash([14, 10]);
+        ctx.beginPath();
+        ctx.moveTo(canvasW / 2, 0);
+        ctx.lineTo(canvasW / 2, canvasH);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      return canvas;
+    }
+
+    // ==========================================
+    // 7. 界面刷新与交互绑定
+    // ==========================================
+    function updatePreview() {
+      const previewCanvas = document.getElementById('previewCanvas');
+      const singleWrap = document.getElementById('singlePreviewWrap');
+      const slicesWrap = document.getElementById('slicesPreviewWrap');
+
+      if (state.viewMode === 'slices') {
+        singleWrap.style.display = 'none';
+        slicesWrap.style.display = 'flex';
+
+        const firstC = renderFirstArchiveFrame();
+        const s1 = document.getElementById('slice1Canvas');
+        s1.width = 1080;
+        s1.height = 1350;
+        s1.getContext('2d').drawImage(firstC, 0, 0);
+
+        const pairC = renderBorderlessSeamlessPair(false);
+        const s2 = document.getElementById('slice2Canvas');
+        const s3 = document.getElementById('slice3Canvas');
+        s2.width = 1080;
+        s2.height = 1350;
+        s3.width = 1080;
+        s3.height = 1350;
+
+        s2.getContext('2d').drawImage(pairC, 0, 0, 1080, 1350, 0, 0, 1080, 1350);
+        s3.getContext('2d').drawImage(pairC, 1080, 0, 1080, 1350, 0, 0, 1080, 1350);
+      } else if (state.viewMode === 'single') {
+        singleWrap.style.display = 'block';
+        slicesWrap.style.display = 'none';
+        const rendered = renderFirstArchiveFrame();
+        previewCanvas.width = rendered.width;
+        previewCanvas.height = rendered.height;
+        previewCanvas.getContext('2d').drawImage(rendered, 0, 0);
+      } else if (state.viewMode === 'panorama') {
+        singleWrap.style.display = 'block';
+        slicesWrap.style.display = 'none';
+        const rendered = renderBorderlessSeamlessPair(true);
+        previewCanvas.width = rendered.width;
+        previewCanvas.height = rendered.height;
+        previewCanvas.getContext('2d').drawImage(rendered, 0, 0);
+      }
+    }
+
+    function setQuickGear(mediumType, cameraName) {
+      state.medium = mediumType;
+      state.camera = cameraName;
+      document.getElementById('mediumSelect').value = mediumType;
+      document.getElementById('cameraInput').value = cameraName;
+      updatePreview();
+    }
+
+    function syncCropSliders() {
+      document.getElementById('zoomInput').value = Math.round(state.zoom * 100);
+      document.getElementById('zoomVal').textContent = `${state.zoom.toFixed(2)}×`;
+      document.getElementById('panXInput').value = Math.round(state.panX);
+      document.getElementById('panXVal').textContent = `${Math.round(state.panX)}%`;
+      document.getElementById('panYInput').value = Math.round(state.panY);
+      document.getElementById('panYVal').textContent = `${Math.round(state.panY)}%`;
+    }
+
+    function bindCanvasGestures(canvasEl) {
+      let isDragging = false;
+      let startX = 0;
+      let startY = 0;
+      let startPanX = 0;
+      let startPanY = 0;
+
+      canvasEl.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        startPanX = state.panX;
+        startPanY = state.panY;
+        canvasEl.setPointerCapture(e.pointerId);
+      });
+
+      canvasEl.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const rect = canvasEl.getBoundingClientRect();
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+
+        if (Math.abs(dy) > 3) ensureAxisMovable('y');
+        if (Math.abs(dx) > 3) ensureAxisMovable('x');
+
+        const deltaXRatio = dx / rect.width;
+        const deltaYRatio = dy / rect.height;
+
+        state.panX = Math.max(-100, Math.min(100, startPanX - deltaXRatio * 220));
+        state.panY = Math.max(-100, Math.min(100, startPanY - deltaYRatio * 220));
+        syncCropSliders();
+        updatePreview();
+      });
+
+      const endDrag = (e) => {
+        if (!isDragging) return;
+        isDragging = false;
+        if (canvasEl.hasPointerCapture(e.pointerId)) {
+          canvasEl.releasePointerCapture(e.pointerId);
+        }
+      };
+      canvasEl.addEventListener('pointerup', endDrag);
+      canvasEl.addEventListener('pointercancel', endDrag);
+
+      canvasEl.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const step = e.deltaY < 0 ? 0.08 : -0.08;
+        state.zoom = Math.max(1.0, Math.min(2.5, Number((state.zoom + step).toFixed(2))));
+        syncCropSliders();
+        updatePreview();
+      }, { passive: false });
+    }
+
+    function handlePhotoFile(file) {
+      if (!file) return;
+      const statusEl = document.getElementById('exifStatus');
+      statusEl.classList.remove('hidden');
+      statusEl.innerHTML = `<span class="text-zinc-400">正在读取照片与 EXIF 参数...</span>`;
+
+      const bufReader = new FileReader();
+      bufReader.onload = (e) => {
+        const tags = parseExifFromBuffer(e.target.result);
+        if (tags && (tags[0x0110] || tags[0x829A] || tags[0x829D] || tags[0x8827] || tags[0x920A])) {
+          const cam = formatCameraModel(tags[0x010F], tags[0x0110]);
+          const focal = tags[0x920A] ? `${Math.round(tags[0x920A])}mm` : '';
+          const fNum = tags[0x829D] ? `F${Number(tags[0x829D].toFixed(1))}` : '';
+          const shutter = formatShutterSpeed(tags[0x829A]);
+          const iso = tags[0x8827] ? `ISO ${tags[0x8827]}` : '';
+
+          if (cam) { state.camera = cam; document.getElementById('cameraInput').value = cam; }
+          if (focal) { state.focal = focal; document.getElementById('focalInput').value = focal; }
+          if (fNum) { state.aperture = fNum; document.getElementById('apertureInput').value = fNum; }
+          if (shutter) { state.shutter = shutter; document.getElementById('shutterInput').value = shutter; }
+          if (iso) { state.iso = iso; document.getElementById('isoInput').value = iso; }
+
+          state.medium = 'DGT';
+          document.getElementById('mediumSelect').value = 'DGT';
+
+          statusEl.innerHTML = `<span class="text-emerald-400">✓ 已读取原生 EXIF 参数并提取 5 色色卡</span>`;
+        } else {
+          statusEl.innerHTML = `<span class="text-amber-400">! 无原生 EXIF 数据（若为胶片扫描件可切换为 FLM）</span>`;
+        }
+        updatePreview();
+      };
+      bufReader.readAsArrayBuffer(file);
+
+      const imgUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        state.photoImg = img;
+        state.zoom = 1.0;
+        state.panX = 0;
+        state.panY = 0;
+        state.extractSeed = 0;
+        syncCropSliders();
+        state.palette = extractDominantPalette(img, 5, state.extractSeed);
+        syncPaletteUI();
+        updatePreview();
+      };
+      img.src = imgUrl;
+    }
+
+    const dropZone = document.getElementById('dropZone');
+    const photoInput = document.getElementById('photoInput');
+    photoInput.addEventListener('dragenter', () => dropZone.classList.add('border-white', 'bg-zinc-900'));
+    photoInput.addEventListener('dragleave', () => dropZone.classList.remove('border-white', 'bg-zinc-900'));
+    photoInput.addEventListener('drop', () => dropZone.classList.remove('border-white', 'bg-zinc-900'));
+    photoInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        handlePhotoFile(e.target.files[0]);
+        e.target.value = '';
+      }
+    });
+
+    document.getElementById('mediumSelect').addEventListener('change', (e) => {
+      state.medium = e.target.value;
+      updatePreview();
+    });
+
+    const bindInput = (id, key) => {
+      document.getElementById(id).addEventListener('input', (e) => {
+        state[key] = e.target.value;
+        updatePreview();
+      });
+    };
+    bindInput('indexInput', 'indexStr');
+    bindInput('archiveInput', 'archiveText');
+    bindInput('titleInput', 'title');
+    bindInput('focalInput', 'focal');
+    bindInput('apertureInput', 'aperture');
+    bindInput('shutterInput', 'shutter');
+    bindInput('isoInput', 'iso');
+    bindInput('cameraInput', 'camera');
+    bindInput('copyrightInput', 'copyright');
+
+    for (let i = 0; i < 5; i++) {
+      document.getElementById(`swatch${i}`).addEventListener('input', (e) => {
+        state.palette[i] = e.target.value;
+        document.getElementById(`swatchBox${i}`).style.backgroundColor = e.target.value;
+        updatePreview();
+      });
+    }
+
+    // 支持无限次连续点击重新提取高对比色卡
+    document.getElementById('reExtractBtn').addEventListener('click', () => {
+      const targetImg = state.photoImg || state.demoImg;
+      if (targetImg) {
+        state.extractSeed += 1;
+        state.palette = extractDominantPalette(targetImg, 5, state.extractSeed);
+        syncPaletteUI();
+        updatePreview();
+
+        const btn = document.getElementById('reExtractBtn');
+        const modeLabels = ['全局主色', '中心聚焦', '高饱和碰撞', '明暗反差'];
+        const label = modeLabels[state.extractSeed % 4];
+        btn.textContent = `✓ 已切换 (${label})`;
+        clearTimeout(btn._timer);
+        btn._timer = setTimeout(() => {
+          btn.textContent = '↻ 重新提取配色';
+        }, 1400);
+      }
+    });
+
+    document.getElementById('zoomInput').addEventListener('input', (e) => {
+      state.zoom = Number(e.target.value) / 100;
+      document.getElementById('zoomVal').textContent = `${state.zoom.toFixed(2)}×`;
+      updatePreview();
+    });
+    document.getElementById('panXInput').addEventListener('input', (e) => {
+      ensureAxisMovable('x');
+      state.panX = Number(e.target.value);
+      document.getElementById('panXVal').textContent = `${state.panX}%`;
+      updatePreview();
+    });
+    document.getElementById('panYInput').addEventListener('input', (e) => {
+      ensureAxisMovable('y');
+      state.panY = Number(e.target.value);
+      document.getElementById('panYVal').textContent = `${state.panY}%`;
+      updatePreview();
+    });
+    document.getElementById('resetCropBtn').addEventListener('click', () => {
+      state.zoom = 1.0;
+      state.panX = 0;
+      state.panY = 0;
+      syncCropSliders();
+      updatePreview();
+    });
+
+    document.querySelectorAll('.mode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.mode-btn').forEach(b => {
+          b.classList.remove('active', 'bg-white', 'text-black', 'font-semibold');
+          b.classList.add('text-zinc-400');
+        });
+        btn.classList.add('active', 'bg-white', 'text-black', 'font-semibold');
+        btn.classList.remove('text-zinc-400');
+        state.viewMode = btn.dataset.mode;
+        updatePreview();
+      });
+    });
+
+    // ==========================================
+    // 8. 高清打包导出 (ZIP & 单图)
+    // ==========================================
+    function canvasToBlob(canvas) {
+      return new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.96));
+    }
+
+    document.getElementById('exportSingleBtn').addEventListener('click', async () => {
+      const singleCanvas = renderFirstArchiveFrame();
+      const blob = await canvasToBlob(singleCanvas);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Escage_${state.medium}_${state.indexStr || '01'}_1080x1350.jpg`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('exportZipBtn').addEventListener('click', async () => {
+      const btn = document.getElementById('exportZipBtn');
+      const origText = btn.innerHTML;
+      btn.textContent = '正在生成三连档案成片 (1080×1350) 并打包...';
+      btn.disabled = true;
+
+      try {
+        if (typeof JSZip === 'undefined') {
+          alert('ZIP 组件仍在加载，请稍候 1 秒或先使用单张下载按钮。');
+          return;
+        }
+        const zip = new JSZip();
+        const prefix = `${state.medium}_${state.indexStr.trim() || '01'}`;
+
+        const firstCanvas = renderFirstArchiveFrame();
+        zip.file(`01_${prefix}_档案主图_1080x1350.jpg`, await canvasToBlob(firstCanvas));
+
+        const pairCanvas = renderBorderlessSeamlessPair(false);
+        const halfW = 1080;
+        const h = 1350;
+
+        const leftC = document.createElement('canvas');
+        leftC.width = halfW;
+        leftC.height = h;
+        leftC.getContext('2d').drawImage(pairCanvas, 0, 0, halfW, h, 0, 0, halfW, h);
+
+        const rightC = document.createElement('canvas');
+        rightC.width = halfW;
+        rightC.height = h;
+        rightC.getContext('2d').drawImage(pairCanvas, halfW, 0, halfW, h, 0, 0, halfW, h);
+
+        zip.file(`02_${prefix}_无边无缝左半_1080x1350.jpg`, await canvasToBlob(leftC));
+        zip.file(`03_${prefix}_无边无缝右半_1080x1350.jpg`, await canvasToBlob(rightC));
+
+        const content = await zip.generateAsync({ type: 'blob' });
+        const url = URL.createObjectURL(content);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Escage_Archive_${prefix}_${Date.now()}.zip`;
+        a.click();
+        URL.revokeObjectURL(url);
+      } finally {
+        btn.innerHTML = origText;
+        btn.disabled = false;
+      }
+    });
+
+    function initApp() {
+      document.getElementById('archiveInput').value = state.archiveText;
+      document.getElementById('copyrightInput').value = state.copyright;
+
+      ['previewCanvas', 'slice1Canvas', 'slice2Canvas', 'slice3Canvas'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) bindCanvasGestures(el);
+      });
+
+      state.demoImg = createDemoPhoto();
+      syncPaletteUI();
+      updatePreview();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initApp);
+    } else {
+      initApp();
+    }
+  </script>
+</body>
+</html>
