@@ -55,32 +55,27 @@
       align-items: center;
       flex-shrink: 0;
     }
-    .slice-canvas {
+    .preview-img {
       cursor: grab;
       touch-action: none;
-      height: 68vh;
-      width: auto;
-      aspect-ratio: 1080 / 1350;
+      user-select: none;
+      -webkit-user-drag: none;
       display: block;
       background-color: #ebebeb;
       box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.75);
     }
-    .slice-canvas:active {
+    .preview-img:active {
       cursor: grabbing;
     }
-    .single-canvas {
-      cursor: grab;
-      touch-action: none;
+    .slice-img {
+      height: 64vh;
+      width: auto;
+    }
+    .single-img {
       max-height: 76vh;
-      max-width: 88vw;
+      max-width: 86vw;
       width: auto;
       height: auto;
-      display: block;
-      background-color: #ebebeb;
-      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.75);
-    }
-    .single-canvas:active {
-      cursor: grabbing;
     }
     @media (max-width: 1024px) {
       .app-shell {
@@ -91,10 +86,10 @@
         border-right: none;
         border-bottom: 1px solid #27272a;
       }
-      .slice-canvas {
+      .slice-img {
         height: auto;
-        width: 86vw;
-        max-width: 420px;
+        width: 84vw;
+        max-width: 400px;
       }
     }
     ::-webkit-scrollbar {
@@ -330,25 +325,25 @@
         </div>
       </header>
 
-      <!-- 画布居中展示区 -->
+      <!-- 画布居中展示区（使用标准 img 承接高清渲染帧，彻底消除 Flex 下 canvas 宽高塌陷） -->
       <div class="stage-viewport">
-        <!-- 单张 / 全览共用画布 -->
+        <!-- 单张 / 全览共用展示 -->
         <div id="singlePreviewWrap" style="display: none; position: relative;">
-          <canvas id="previewCanvas" class="single-canvas"></canvas>
+          <img id="previewImg" class="preview-img single-img" alt="预览图" draggable="false" />
         </div>
 
         <!-- 三连图并排预览 -->
         <div id="slicesPreviewWrap" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 18px;">
           <div class="slice-card">
-            <canvas id="slice1Canvas" class="slice-canvas" width="1080" height="1350"></canvas>
+            <img id="slice1Img" class="preview-img slice-img" alt="01_档案主图" draggable="false" />
             <span class="text-[11px] font-mono text-zinc-400 mt-2 inline-block">01_档案主图 (1080×1350).jpg</span>
           </div>
           <div class="slice-card">
-            <canvas id="slice2Canvas" class="slice-canvas" width="1080" height="1350"></canvas>
+            <img id="slice2Img" class="preview-img slice-img" alt="02_无缝双拼左半" draggable="false" />
             <span class="text-[11px] font-mono text-zinc-400 mt-2 inline-block">02_无缝双拼左半 (1080×1350).jpg</span>
           </div>
           <div class="slice-card">
-            <canvas id="slice3Canvas" class="slice-canvas" width="1080" height="1350"></canvas>
+            <img id="slice3Img" class="preview-img slice-img" alt="03_无缝双拼右半" draggable="false" />
             <span class="text-[11px] font-mono text-zinc-400 mt-2 inline-block">03_无缝双拼右半 (1080×1350).jpg</span>
           </div>
         </div>
@@ -540,7 +535,7 @@
     }
 
     // ==========================================
-    // 3. 高对比 K-Means++ 色彩提取引擎 (支持多次切换不同风格)
+    // 3. 高对比 K-Means++ 色彩提取引擎
     // ==========================================
     function rgbToHex(r, g, b) {
       return '#' + [r, g, b].map(x => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0')).join('');
@@ -925,11 +920,9 @@
       canvas.height = canvasH;
       const ctx = canvas.getContext('2d');
 
-      // 1. 填充与首图一致的 #EBEBEB 背景色
       ctx.fillStyle = '#ebebeb';
       ctx.fillRect(0, 0, canvasW, canvasH);
 
-      // 2. 照片居中绘制，四周均留出 20px 空白 (2120 × 1310 px @ 20, 20)
       drawCroppedImage(
         ctx,
         img,
@@ -955,10 +948,10 @@
     }
 
     // ==========================================
-    // 7. 界面刷新与交互绑定
+    // 7. 界面刷新与交互绑定 (通过标准 img 渲染避免 canvas 尺寸塌陷)
     // ==========================================
     function updatePreview() {
-      const previewCanvas = document.getElementById('previewCanvas');
+      const previewImg = document.getElementById('previewImg');
       const singleWrap = document.getElementById('singlePreviewWrap');
       const slicesWrap = document.getElementById('slicesPreviewWrap');
 
@@ -967,37 +960,34 @@
         slicesWrap.style.display = 'flex';
 
         const firstC = renderFirstArchiveFrame();
-        const s1 = document.getElementById('slice1Canvas');
-        s1.width = 1080;
-        s1.height = 1350;
-        s1.getContext('2d').drawImage(firstC, 0, 0);
+        document.getElementById('slice1Img').src = firstC.toDataURL('image/jpeg', 0.92);
 
         const pairC = renderBorderlessSeamlessPair(false);
-        const s2 = document.getElementById('slice2Canvas');
-        const s3 = document.getElementById('slice3Canvas');
-        s2.width = 1080;
-        s2.height = 1350;
-        s3.width = 1080;
-        s3.height = 1350;
+        const halfW = 1080;
+        const h = 1350;
 
-        s2.getContext('2d').drawImage(pairC, 0, 0, 1080, 1350, 0, 0, 1080, 1350);
-        s3.getContext('2d').drawImage(pairC, 1080, 0, 1080, 1350, 0, 0, 1080, 1350);
+        const leftC = document.createElement('canvas');
+        leftC.width = halfW;
+        leftC.height = h;
+        leftC.getContext('2d').drawImage(pairC, 0, 0, halfW, h, 0, 0, halfW, h);
+
+        const rightC = document.createElement('canvas');
+        rightC.width = halfW;
+        rightC.height = h;
+        rightC.getContext('2d').drawImage(pairC, halfW, 0, halfW, h, 0, 0, halfW, h);
+
+        document.getElementById('slice2Img').src = leftC.toDataURL('image/jpeg', 0.92);
+        document.getElementById('slice3Img').src = rightC.toDataURL('image/jpeg', 0.92);
       } else if (state.viewMode === 'single') {
         singleWrap.style.display = 'block';
         slicesWrap.style.display = 'none';
         const rendered = renderFirstArchiveFrame();
-        previewCanvas.width = rendered.width;
-        previewCanvas.height = rendered.height;
-        previewCanvas.style.aspectRatio = `${rendered.width} / ${rendered.height}`;
-        previewCanvas.getContext('2d').drawImage(rendered, 0, 0);
+        previewImg.src = rendered.toDataURL('image/jpeg', 0.94);
       } else if (state.viewMode === 'panorama') {
         singleWrap.style.display = 'block';
         slicesWrap.style.display = 'none';
         const rendered = renderBorderlessSeamlessPair(true);
-        previewCanvas.width = rendered.width;
-        previewCanvas.height = rendered.height;
-        previewCanvas.style.aspectRatio = `${rendered.width} / ${rendered.height}`;
-        previewCanvas.getContext('2d').drawImage(rendered, 0, 0);
+        previewImg.src = rendered.toDataURL('image/jpeg', 0.94);
       }
     }
 
@@ -1018,25 +1008,26 @@
       document.getElementById('panYVal').textContent = `${Math.round(state.panY)}%`;
     }
 
-    function bindCanvasGestures(canvasEl) {
+    function bindPreviewGestures(el) {
       let isDragging = false;
       let startX = 0;
       let startY = 0;
       let startPanX = 0;
       let startPanY = 0;
 
-      canvasEl.addEventListener('pointerdown', (e) => {
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
         isDragging = true;
         startX = e.clientX;
         startY = e.clientY;
         startPanX = state.panX;
         startPanY = state.panY;
-        canvasEl.setPointerCapture(e.pointerId);
+        el.setPointerCapture(e.pointerId);
       });
 
-      canvasEl.addEventListener('pointermove', (e) => {
+      el.addEventListener('pointermove', (e) => {
         if (!isDragging) return;
-        const rect = canvasEl.getBoundingClientRect();
+        const rect = el.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
 
         const dx = e.clientX - startX;
@@ -1057,14 +1048,14 @@
       const endDrag = (e) => {
         if (!isDragging) return;
         isDragging = false;
-        if (canvasEl.hasPointerCapture(e.pointerId)) {
-          canvasEl.releasePointerCapture(e.pointerId);
+        if (el.hasPointerCapture(e.pointerId)) {
+          el.releasePointerCapture(e.pointerId);
         }
       };
-      canvasEl.addEventListener('pointerup', endDrag);
-      canvasEl.addEventListener('pointercancel', endDrag);
+      el.addEventListener('pointerup', endDrag);
+      el.addEventListener('pointercancel', endDrag);
 
-      canvasEl.addEventListener('wheel', (e) => {
+      el.addEventListener('wheel', (e) => {
         e.preventDefault();
         const step = e.deltaY < 0 ? 0.08 : -0.08;
         state.zoom = Math.max(1.0, Math.min(2.5, Number((state.zoom + step).toFixed(2))));
@@ -1289,9 +1280,9 @@
       document.getElementById('archiveInput').value = state.archiveText;
       document.getElementById('copyrightInput').value = state.copyright;
 
-      ['previewCanvas', 'slice1Canvas', 'slice2Canvas', 'slice3Canvas'].forEach(id => {
+      ['previewImg', 'slice1Img', 'slice2Img', 'slice3Img'].forEach(id => {
         const el = document.getElementById(id);
-        if (el) bindCanvasGestures(el);
+        if (el) bindPreviewGestures(el);
       });
 
       state.demoImg = createDemoPhoto();
